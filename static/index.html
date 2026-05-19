@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Trip Planner</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<!-- marked.js for markdown rendering -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+  :root {
+    --sand: #f5ede0;
+    --sand-dark: #e8d9c4;
+    --terracotta: #c2694f;
+    --terracotta-light: #d4826a;
+    --forest: #2d5a3d;
+    --forest-light: #3d7a53;
+    --ink: #1a1410;
+    --ink-light: #3d3028;
+    --mist: #f9f4ee;
+    --gold: #c9943a;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background-color: var(--sand);
+    color: var(--ink);
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 10% 20%, rgba(194,105,79,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 90% 80%, rgba(45,90,61,0.07) 0%, transparent 50%);
+  }
+
+  h1, h2, h3 { font-family: 'Playfair Display', serif; }
+
+  /* ─── Header ─────────────────────────── */
+  .hero {
+    background: linear-gradient(135deg, var(--forest) 0%, #1e3d2a 60%, #0f2018 100%);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* ─── Form card ───────────────────────── */
+  .form-card {
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 8px 40px rgba(26,20,16,0.12), 0 2px 8px rgba(26,20,16,0.06);
+  }
+
+  .input-group label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-light);
+    margin-bottom: 6px;
+  }
+
+  .input-group input,
+  .input-group select {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--sand-dark);
+    border-radius: 10px;
+    background: var(--mist);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    color: var(--ink);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  .input-group input:focus,
+  .input-group select:focus {
+    border-color: var(--terracotta);
+    box-shadow: 0 0 0 3px rgba(194,105,79,0.12);
+  }
+
+  /* Currency + amount row */
+  .budget-row { display: flex; gap: 8px; }
+  .budget-row select { width: 80px; flex-shrink: 0; }
+  .budget-row input { flex: 1; }
+
+  /* Style pills */
+  .style-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .style-pill {
+    padding: 8px 18px;
+    border-radius: 50px;
+    border: 1.5px solid var(--sand-dark);
+    background: var(--mist);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .style-pill:hover { border-color: var(--terracotta); }
+  .style-pill.active {
+    background: var(--terracotta);
+    border-color: var(--terracotta);
+    color: white;
+    font-weight: 600;
+  }
+
+  /* Generate button */
+  #generateBtn {
+    background: linear-gradient(135deg, var(--terracotta) 0%, #b05840 100%);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 32px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+    box-shadow: 0 4px 16px rgba(194,105,79,0.35);
+    letter-spacing: 0.02em;
+  }
+  #generateBtn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(194,105,79,0.4);
+  }
+  #generateBtn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  /* ─── Output area ─────────────────────── */
+  #output-section { display: none; }
+
+  .output-card {
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 4px 24px rgba(26,20,16,0.09);
+    padding: 32px;
+  }
+
+  /* Status badges */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 50px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .status-thinking {
+    background: rgba(201,148,58,0.12);
+    color: var(--gold);
+  }
+  .status-done {
+    background: rgba(45,90,61,0.1);
+    color: var(--forest);
+  }
+
+  /* Streaming dot */
+  .typing-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--terracotta);
+    animation: blink 1s infinite;
+    margin-left: 4px;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* Itinerary markdown styles */
+  #itinerary-content h2 {
+    font-size: 1.6rem;
+    color: var(--forest);
+    margin: 0 0 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--sand-dark);
+  }
+  #itinerary-content h3 {
+    font-size: 1.25rem;
+    color: var(--terracotta);
+    margin: 28px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #itinerary-content h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-light);
+    margin: 16px 0 8px;
+    font-family: 'DM Sans', sans-serif;
+    letter-spacing: 0.03em;
+  }
+  #itinerary-content p {
+    line-height: 1.7;
+    color: var(--ink-light);
+    margin: 0 0 10px;
+  }
+  #itinerary-content ul, #itinerary-content ol {
+    padding-left: 20px;
+    margin: 0 0 12px;
+  }
+  #itinerary-content li {
+    line-height: 1.7;
+    color: var(--ink-light);
+    margin-bottom: 4px;
+  }
+  #itinerary-content strong { color: var(--ink); font-weight: 600; }
+  #itinerary-content em { color: var(--terracotta-light); font-style: italic; }
+  #itinerary-content hr {
+    border: none;
+    border-top: 1.5px solid var(--sand-dark);
+    margin: 24px 0;
+  }
+  #itinerary-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+    font-size: 0.9rem;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 6px rgba(26,20,16,0.07);
+  }
+  #itinerary-content th {
+    background: var(--forest);
+    color: white;
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  #itinerary-content td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--sand-dark);
+    color: var(--ink-light);
+  }
+  #itinerary-content tr:last-child td { border-bottom: none; }
+  #itinerary-content tr:nth-child(even) td { background: var(--mist); }
+
+  /* Search progress log */
+  #search-log {
+    background: var(--mist);
+    border: 1.5px solid var(--sand-dark);
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 0.82rem;
+    color: var(--ink-light);
+    min-height: 48px;
+    line-height: 1.6;
+  }
+  #search-log em { color: var(--terracotta); font-style: normal; font-weight: 500; }
+
+  /* Fade in animation for itinerary */
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeSlideIn 0.4s ease forwards; }
+
+  /* Scroll to output */
+  html { scroll-behavior: smooth; }
+
+  /* Tips section highlight */
+  #itinerary-content blockquote {
+    border-left: 3px solid var(--gold);
+    padding: 10px 16px;
+    background: rgba(201,148,58,0.06);
+    border-radius: 0 8px 8px 0;
+    margin: 12px 0;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- ─── HERO HEADER ──────────────────────────────────── -->
+<div class="hero py-12 px-6 text-center">
+  <div class="relative z-10">
+    <div class="text-5xl mb-4">✈️</div>
+    <h1 class="text-4xl md:text-5xl font-bold text-white mb-3" style="font-family:'Playfair Display',serif;">
+      AI Trip Planner
+    </h1>
+    <p class="text-lg" style="color:rgba(255,255,255,0.65); font-weight:300; letter-spacing:0.02em;">
+      Tell us where you're going — we'll plan every detail.
+    </p>
+  </div>
+</div>
+
+<!-- ─── MAIN CONTENT ─────────────────────────────────── -->
+<main class="max-w-3xl mx-auto px-4 py-10">
+
+  <!-- FORM CARD -->
+  <div class="form-card p-8 mb-8">
+    <h2 class="text-2xl mb-6" style="color:var(--forest);">Plan Your Trip</h2>
+
+    <!-- Destination -->
+    <div class="input-group mb-5">
+      <label>Destination</label>
+      <input type="text" id="destination" placeholder="e.g. Bali, Indonesia or Tokyo, Japan" />
+    </div>
+
+    <!-- Budget -->
+    <div class="input-group mb-5">
+      <label>Total Budget</label>
+      <div class="budget-row">
+        <select id="currency">
+          <option value="₹">₹ INR</option>
+          <option value="$">$ USD</option>
+          <option value="€">€ EUR</option>
+          <option value="£">£ GBP</option>
+        </select>
+        <input type="number" id="budget" placeholder="e.g. 50000" min="100" />
+      </div>
+    </div>
+
+    <!-- Days -->
+    <div class="input-group mb-5">
+      <label>Number of Days</label>
+      <input type="number" id="days" placeholder="e.g. 5" min="1" max="14" />
+    </div>
+
+    <!-- Travel Style -->
+    <div class="input-group mb-5">
+      <label>Travel Style</label>
+      <div class="style-pills">
+        <div class="style-pill" data-style="Budget" onclick="selectStyle(this)">🎒 Budget</div>
+        <div class="style-pill active" data-style="Comfort" onclick="selectStyle(this)">🏨 Comfort</div>
+        <div class="style-pill" data-style="Luxury" onclick="selectStyle(this)">✨ Luxury</div>
+      </div>
+    </div>
+
+    <button id="generateBtn" onclick="generatePlan()">🗺️ Generate Itinerary</button>
+
+    <p id="error-msg" class="mt-4 text-sm text-center" style="color:var(--terracotta);display:none;"></p>
+  </div>
+
+  <!-- OUTPUT SECTION -->
+  <div id="output-section">
+
+    <!-- Status bar -->
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+      <div id="status-badge" class="status-badge status-thinking">
+        <div class="typing-dot"></div>
+        <span id="status-text">Agent is thinking...</span>
+      </div>
+      <div id="search-count" class="text-sm" style="color:var(--ink-light);">🔍 0 / 6 searches used</div>
+    </div>
+
+    <!-- Search activity log -->
+    <div id="search-log" class="mb-6" style="display:none;">
+      <span id="search-log-text">Starting up...</span>
+    </div>
+
+    <!-- Itinerary output -->
+    <div class="output-card">
+      <div id="itinerary-content" class="fade-in">
+        <div style="color:var(--ink-light);font-size:0.9rem;text-align:center;padding:24px 0;">
+          Your itinerary will appear here as the agent plans...
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ─── FOOTER ─────────────────────────────────────── -->
+<footer class="text-center pb-10 mt-4" style="color:rgba(26,20,16,0.35);font-size:0.8rem;">
+  Powered by Llama 3.3 70B (Groq) + LangChain · Searches capped at 6 calls
+</footer>
+
+<script>
+let selectedStyle = 'Comfort';
+let searchCount = 0;
+let buffer = '';
+let rawBuffer = '';
+
+function selectStyle(el) {
+  document.querySelectorAll('.style-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  selectedStyle = el.dataset.style;
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+function updateSearchCount(text) {
+  const matches = (text.match(/🔍/g) || []).length;
+  if (matches > searchCount) {
+    searchCount = matches;
+    document.getElementById('search-count').textContent =
+      `🔍 ${searchCount} / 6 searches used`;
+  }
+}
+
+function extractItinerary(raw) {
+  // Try to extract between markers
+  const start = raw.indexOf('---ITINERARY_START---');
+  const end = raw.indexOf('---ITINERARY_END---');
+  if (start !== -1 && end !== -1) {
+    return raw.slice(start + 21, end).trim();
+  }
+  if (start !== -1) {
+    return raw.slice(start + 21).trim();
+  }
+  // Fallback: strip agent thinking lines (lines starting with Thought:/Action:/Observation:)
+  return raw
+    .split('\n')
+    .filter(l => !/^(Thought:|Action:|Action Input:|Observation:|Final Answer:)/.test(l.trim()))
+    .join('\n')
+    .trim();
+}
+
+function renderItinerary(raw) {
+  const clean = extractItinerary(raw);
+  if (clean.length < 20) return; // don't render near-empty
+  const html = marked.parse(clean);
+  document.getElementById('itinerary-content').innerHTML = html;
+}
+
+async function generatePlan() {
+  const destination = document.getElementById('destination').value.trim();
+  const budget = document.getElementById('budget').value.trim();
+  const currency = document.getElementById('currency').value;
+  const days = document.getElementById('days').value.trim();
+
+  if (!destination) return showError('Please enter a destination.');
+  if (!budget || isNaN(budget) || Number(budget) <= 0) return showError('Please enter a valid budget.');
+  if (!days || isNaN(days) || Number(days) < 1) return showError('Please enter the number of days.');
+
+  // Reset state
+  buffer = '';
+  rawBuffer = '';
+  searchCount = 0;
+  document.getElementById('search-count').textContent = '🔍 0 / 6 searches used';
+  document.getElementById('itinerary-content').innerHTML =
+    '<div style="color:var(--ink-light);font-size:0.9rem;text-align:center;padding:24px 0;">Your itinerary will appear here as the agent plans...</div>';
+  document.getElementById('search-log').style.display = 'none';
+  document.getElementById('search-log-text').textContent = '';
+  document.getElementById('status-badge').className = 'status-badge status-thinking';
+  document.getElementById('status-text').textContent = 'Agent is thinking...';
+  document.querySelector('.typing-dot').style.display = 'inline-block';
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Planning your trip...';
+
+  document.getElementById('output-section').style.display = 'block';
+  document.getElementById('output-section').scrollIntoView({ behavior: 'smooth' });
+
+  const params = new URLSearchParams({ destination, budget, currency, days, style: selectedStyle });
+  const url = `/plan?${params}`;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Server error: ${response.status}`);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let streamBuffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      streamBuffer += decoder.decode(value, { stream: true });
+      const lines = streamBuffer.split('\n');
+      streamBuffer = lines.pop(); // keep incomplete line
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6);
+
+        if (payload === '__START__') continue;
+        if (payload === '__DONE__') {
+          onStreamDone();
+          return;
+        }
+
+        // Unescape newlines
+        const token = payload.replace(/\\n/g, '\n');
+        rawBuffer += token;
+
+        // Update search log for agent activity lines
+        if (token.includes('🔍') || token.includes('✅')) {
+          const logEl = document.getElementById('search-log');
+          logEl.style.display = 'block';
+          document.getElementById('search-log-text').innerHTML +=
+            token.replace(/\*\*(.*?)\*\*/g, '<em>$1</em>') + ' ';
+          updateSearchCount(token);
+        }
+
+        // Live render itinerary as it streams
+        renderItinerary(rawBuffer);
+      }
+    }
+
+    onStreamDone();
+  } catch (err) {
+    console.error(err);
+    showError(`Failed to connect: ${err.message}. Is the server running on port 8000?`);
+    btn.disabled = false;
+    btn.textContent = '🗺️ Generate Itinerary';
+    document.getElementById('status-badge').className = 'status-badge';
+    document.getElementById('status-badge').style.background = 'rgba(194,105,79,0.1)';
+    document.getElementById('status-badge').style.color = 'var(--terracotta)';
+    document.getElementById('status-text').textContent = 'Error — check console';
+    document.querySelector('.typing-dot').style.display = 'none';
+  }
+}
+
+function onStreamDone() {
+  // Final render
+  renderItinerary(rawBuffer);
+
+  const badge = document.getElementById('status-badge');
+  badge.className = 'status-badge status-done';
+  document.getElementById('status-text').textContent = 'Itinerary ready!';
+  document.querySelector('.typing-dot').style.display = 'none';
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = false;
+  btn.textContent = '🗺️ Generate Itinerary';
+}
+
+// Allow Enter key on inputs
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'INPUT') {
+    generatePlan();
+  }
+});
+</script>
+</body>
+</html>
