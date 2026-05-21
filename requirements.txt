@@ -3,5 +3,5 @@ uvicorn==0.30.6
 langchain==0.2.16
 langchain-openai==0.1.25
 langchain-community==0.2.16
-duckduckgo-search==6.2.13
+tavily-python==0.3.9
 python-dotenv==1.0.1
